@@ -7,36 +7,114 @@ To write a python program for creating File Transfer using TCP Sockets Links
 3. Send the message to write into the file to the client file.
 4. Open the file and then send it to the client in byte format.
 5. In the client side receive the file from server and then write the content into it.
-## Output
-## netstat
-<img width="805" height="1035" alt="image" src="https://github.com/user-attachments/assets/241725a1-66f4-4dd1-a9d9-188cd825b484" />
+## server.py
+```
+import socket
+import struct
 
-## ipconfig
-<img width="930" height="1037" alt="image" src="https://github.com/user-attachments/assets/d3af709a-f6be-4a29-9b07-2b33279b8e65" />
+SERVER_HOST = "127.0.0.1"
+SERVER_PORT = 5001
+BUFFER_SIZE = 4096
 
-## ping
-<img width="916" height="732" alt="image" src="https://github.com/user-attachments/assets/4852f366-6da5-4cfa-bb1a-1c99cf700bf5" />
+server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server.bind((SERVER_HOST, SERVER_PORT))
+server.listen(1)
 
-## tracert
-<img width="795" height="647" alt="image" src="https://github.com/user-attachments/assets/bc2c43a4-0792-43d3-8eb3-d7c3719269f9" />
+print("Server listening on port", SERVER_PORT)
 
-## nslookup
-<img width="882" height="1045" alt="image" src="https://github.com/user-attachments/assets/caf5bcdc-226f-4a18-975c-81eebbe0e9eb" />
+conn, addr = server.accept()
+print("Connected from:", addr)
 
-## getmac
-<img width="940" height="742" alt="image" src="https://github.com/user-attachments/assets/52be8bf9-c3b6-42e6-a6de-05bad8711d04" />
+try:
+    filename_length = struct.unpack('I', conn.recv(4))[0]
 
-## hostname
-<img width="950" height="697" alt="image" src="https://github.com/user-attachments/assets/983ed681-25e3-45d7-911b-da673b664675" />
+    filename = conn.recv(filename_length).decode()
 
-## nbtstat
-<img width="940" height="1032" alt="image" src="https://github.com/user-attachments/assets/0e98b980-4466-468e-9f54-127a33238f54" />
+    filesize = struct.unpack('Q', conn.recv(8))[0]
 
-## arp
-<img width="950" height="1072" alt="image" src="https://github.com/user-attachments/assets/aae8c1ed-8c40-4d9b-bbd1-11868f909166" />
+    print(f"Receiving file: {filename}")
+    print(f"File size: {filesize} bytes")
 
-## systeminfo
-<img width="822" height="1052" alt="image" src="https://github.com/user-attachments/assets/51c6b794-57f4-4dbc-95db-331595b72cbf" />
+    received_size = 0
+
+    with open("received_" + filename, "wb") as f:
+        while received_size < filesize:
+            bytes_read = conn.recv(BUFFER_SIZE)
+            if not bytes_read:
+                break
+            f.write(bytes_read)
+            received_size += len(bytes_read)
+
+            progress = (received_size / filesize) * 100
+            print(f"Progress: {progress:.2f}%", end="\r")
+
+    print("\nFile received successfully!")
+
+except Exception as e:
+    print("Error:", e)
+
+finally:
+    conn.close()
+    server.close()
+```
+
+## client.py
+```
+import socket
+import os
+import struct
+
+SERVER_HOST = "127.0.0.1"
+SERVER_PORT = 5001
+BUFFER_SIZE = 4096
+
+client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+client.connect((SERVER_HOST, SERVER_PORT))
+
+try:
+    filename = input("Enter file name to send: ")
+
+    if not os.path.exists(filename):
+        print("File does not exist!")
+        client.close()
+        exit()
+
+    filesize = os.path.getsize(filename)
+
+    client.send(struct.pack('I', len(filename)))
+
+    client.send(filename.encode())
+
+    client.send(struct.pack('Q', filesize))
+
+    print(f"Sending {filename} ({filesize} bytes)")
+
+    sent_size = 0
+
+    with open(filename, "rb") as f:
+        while True:
+            bytes_read = f.read(BUFFER_SIZE)
+            if not bytes_read:
+                break
+            client.sendall(bytes_read)
+            sent_size += len(bytes_read)
+
+            progress = (sent_size / filesize) * 100
+            print(f"Progress: {progress:.2f}%", end="\r")
+
+    print("\nFile sent successfully!")
+
+except Exception as e:
+    print("Error:", e)
+
+finally:
+    client.close()
+```
+
+## output
+
+<img width="855" height="182" alt="image" src="https://github.com/user-attachments/assets/34e2c94a-8d6f-4911-85b0-a88990541169" />
+
 
 ## RESULT
 Thus, the python program for creating File Transfer using TCP Sockets Links was 
